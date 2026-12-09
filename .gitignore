@@ -1,0 +1,10 @@
+# Dependencies
+node_modules/
+
+# Build output (upload .exe to GitHub Releases instead of committing binaries)
+dist/
+
+# OS / Editor junk
+.DS_Store
+Thumbs.db
+*.log

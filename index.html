@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF Studio — Offline Windows PDF Editor</title>
+  <script src="./node_modules/pdfjs-dist/build/pdf.min.js"></script>
+  <script src="./node_modules/pdfjs-dist/build/pdf.worker.min.js"></script>
+  <script src="./node_modules/pdf-lib/dist/pdf-lib.min.js"></script>
+  <link rel="stylesheet" href="./styles/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="btn btn-icon btn-ghost" id="btnTogglePages" title="Toggle Pages Sidebar">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+        <div class="brand">
+          <div class="brand-icon">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M9 11h3"/></svg>
+          </div>
+          <span class="brand-text">PDF Studio</span>
+        </div>
+        <span class="local-pill" title="Files are processed 100% locally in your browser — never uploaded to any server">
+          <span class="local-dot"></span>Offline Desktop
+        </span>
+        <input type="text" class="doc-title-input" id="docTitleInput" value="Service_Agreement_2026" aria-label="Document filename" title="Click to rename document" />
+      </div>
+
+      <div class="topbar-right">
+        <input type="file" id="fileInputPdf" accept="application/pdf,.pdf,.docx,.doc,image/png,image/jpeg,image/webp,.json" hidden />
+        <input type="file" id="fileInputMerge" accept="application/pdf,.pdf,.docx,.doc,image/png,image/jpeg,image/webp" hidden />
+        <input type="file" id="fileInputStampImg" accept="image/png,image/jpeg,image/webp" hidden />
+
+        <button class="btn" id="btnOpenFile" title="Open any PDF, Word (.docx/.doc), Image, or Saved Project (.json)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          <span class="hide-xs">Open File</span>
+        </button>
+        <button class="btn" id="btnSaveJson" title="Save editable project (.json) to resume editing later">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span class="hide-xs">Save Project</span>
+        </button>
+        <button class="btn btn-primary" id="btnExportPdf" title="Export multi-page PDF file (preserves original vector PDF pages)">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export PDF</span>
+        </button>
+        <button class="btn btn-icon btn-ghost" id="btnPrint" title="Print document">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        </button>
+        <button class="btn btn-icon btn-ghost" id="btnTheme" title="Toggle light/dark theme">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </button>
+        <button class="btn btn-icon btn-ghost" id="btnToggleInspector" title="Toggle Properties Panel">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Multi-Tab Document Bar -->
+    <div class="doc-tabs-bar" id="docTabsBar" role="tablist" aria-label="Open documents">
+      <div class="doc-tabs-list" id="docTabsList"></div>
+      <button class="btn btn-ghost doc-tab-add" id="btnNewTab" title="New Document Tab (Ctrl+T)">+ New Tab</button>
+    </div>
+
+    <!-- Pro Action Ribbon -->
+    <nav class="toolbar pro-ribbon" aria-label="Pro PDF Actions">
+      <div class="tool-group">
+        <button class="tool-btn pro-btn" id="btnOpenSearch" title="Find Text in Document (Ctrl+F)">
+          <svg class="pro-ico-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Find</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenExtractModal" title="Split or Extract Page Range">
+          <svg class="pro-ico-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>Split</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenConvertModal" title="Convert PDF to Word / JPG / PNG / Text, or Word / Images to PDF">
+          <svg class="pro-ico-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          <span>Convert</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenCropModal" title="Crop Page Margins">
+          <svg class="pro-ico-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.13 1L6 16a2 2 0 0 0 2 2h15"/><path d="M1 6.13L16 6a2 2 0 0 1 2 2v15"/></svg>
+          <span>Crop</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnRunOcr" title="Run Offline Windows OCR (Make Scanned PDF Searchable & Editable)">
+          <svg class="pro-ico-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/><path d="M10 8h4"/><path d="M9 16h6"/></svg>
+          <span>OCR</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenCompressModal" title="Compress / Optimize PDF File Size">
+          <svg class="pro-ico-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span>Compress</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenWatermarkModal" title="Add Watermarks, Headers, Footers & Page Numbers">
+          <svg class="pro-ico-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          <span>Watermark</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenFormsModal" title="Fill Native PDF Form Fields (AcroForms)">
+          <svg class="pro-ico-emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="13" y2="13"/><polyline points="15 15 16.5 16.5 19 13.5"/></svg>
+          <span>Forms</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenBatesModal" title="Legal Bates Numbering (e.g. CASE-000001)">
+          <svg class="pro-ico-amber" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/></svg>
+          <span>Bates</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenSecurityModal" title="Password Encrypt & Protect PDF (RC4-128)">
+          <svg class="pro-ico-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Protect</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenBatchModal" title="Batch Process Multiple PDFs (Watermark, Bates, Protect)">
+          <svg class="pro-ico-purple" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+          <span>Batch</span>
+        </button>
+        <button class="tool-btn pro-btn" id="btnOpenMetadataModal" title="Edit Document Properties & Metadata">
+          <svg class="pro-ico-blue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span>Info</span>
+        </button>
+      </div>
+
+      <div class="tool-group">
+        <button class="btn btn-icon btn-ghost" id="btnUndo" title="Undo (Ctrl+Z)" disabled>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        </button>
+        <button class="btn btn-icon btn-ghost" id="btnRedo" title="Redo (Ctrl+Y)" disabled>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 14 20 9 15 4"/><path d="M4 20v-7a4 4 0 0 1 4-4h12"/></svg>
+        </button>
+        <div class="divider-v"></div>
+        <button class="btn btn-icon btn-ghost btn-active" id="btnToggleSnap" title="Toggle Smart Alignment & Auto-Margin Guides (Hold Alt to bypass)">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20"/><path d="M2 12h20"/><rect x="7" y="7" width="10" height="10" rx="1" stroke-dasharray="2 2"/></svg>
+        </button>
+        <button class="btn btn-icon btn-ghost" id="btnToggleGrid" title="Toggle Alignment Grid">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
+        </button>
+        <button class="btn btn-ghost" id="btnExportPng" title="Export current page as PNG">
+          <span>PNG</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <!-- Vertical Left Editing Tool Rail (Acrobat Pro Style) -->
+      <nav class="tool-rail" aria-label="Editing tools">
+        <button class="tool-btn rail-btn active" data-tool="select" title="Select & Move (V)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg>
+          <span>Select</span>
+        </button>
+        <button class="tool-btn rail-btn" data-tool="edit-text" title="Click Existing PDF Text to Edit (E)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          <span>Edit</span>
+        </button>
+        <button class="tool-btn rail-btn" data-tool="text" title="Add New Text Box (T)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+          <span>Text</span>
+        </button>
+        <div class="rail-divider"></div>
+        <button class="tool-btn rail-btn" data-tool="pen" title="Freehand Pen (P)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
+          <span>Draw</span>
+        </button>
+        <button class="tool-btn rail-btn" data-tool="highlight" title="Highlighter (H)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l-6 6v3h9l3-3"/><path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg>
+          <span>Mark</span>
+        </button>
+        <button class="tool-btn rail-btn" data-tool="redact" title="Whiteout / True Redact Box (R)">
+          <svg class="pro-ico-rose" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="1" fill="currentColor" fill-opacity="0.25"/><line x1="3" y1="6" x2="21" y2="18"/></svg>
+          <span>Redact</span>
+        </button>
+        <div class="rail-divider"></div>
+        <button class="tool-btn rail-btn" data-tool="rect" title="Rectangle">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/></svg>
+          <span>Box</span>
+        </button>
+        <button class="tool-btn rail-btn" data-tool="ellipse" title="Circle / Ellipse">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>
+          <span>Circle</span>
+        </button>
+        <button class="tool-btn rail-btn" data-tool="arrow" title="Arrow">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="10 5 19 5 19 14"/></svg>
+          <span>Arrow</span>
+        </button>
+        <div class="rail-divider"></div>
+        <button class="tool-btn rail-btn" data-tool="check" title="Place Checkmark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Check</span>
+        </button>
+        <button class="tool-btn rail-btn" data-tool="cross" title="Place X Mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          <span>Cross</span>
+        </button>
+        <button class="tool-btn rail-btn" id="btnOpenSigModal" title="Insert Signature (G)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17c3.333-3.333 5-5 5-5s-1.5 5 1 5 4.5-6 6-6-1 6 1.5 6 4.5-3 4.5-3"/><line x1="3" y1="21" x2="21" y2="21"/></svg>
+          <span>Sign</span>
+        </button>
+        <button class="tool-btn rail-btn" id="btnInsertImage" title="Insert Image Stamp">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Image</span>
+        </button>
+      </nav>
+      <!-- Left Sidebar: Page Thumbnails -->
+      <aside class="sidebar-left" id="sidebarLeft">
+        <div class="panel-header">
+          <span>Pages (<span id="pageCountLabel">0</span>)</span>
+          <button class="btn btn-ghost" id="btnMergeFile" style="height:24px;padding:0 6px;font-size:11px;" title="Merge another PDF or Image into this document">+ Merge</button>
+        </div>
+        <div class="page-list" id="pageList"></div>
+        <div class="sidebar-footer">
+          <button class="btn" id="btnAddPageModal" title="Add a new blank, lined, or grid page">+ New Page</button>
+          <button class="btn" id="btnRotatePage" title="Rotate current page 90° clockwise">Rotate 90°</button>
+        </div>
+      </aside>
+
+      <!-- Center Canvas Stage -->
+      <main class="canvas-stage" id="canvasStage">
+        <div class="search-bar" id="searchBar" aria-label="Find in document">
+          <input type="text" class="input" id="inputSearchQuery" placeholder="Find in PDF..." />
+          <span class="search-count" id="searchCountLabel">0 / 0</span>
+          <button class="btn btn-icon btn-ghost" id="btnSearchPrev" title="Previous match (Shift+Enter)">▲</button>
+          <button class="btn btn-icon btn-ghost" id="btnSearchNext" title="Next match (Enter)">▼</button>
+          <button class="btn btn-icon btn-ghost" id="btnSearchClose" title="Close (Esc)">✕</button>
+        </div>
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="editorCanvas"></canvas>
+          <textarea id="inlineTextEditor" spellcheck="true"></textarea>
+        </div>
+      </main>
+
+      <!-- Right Sidebar: Properties & Stamps -->
+      <aside class="sidebar-right" id="sidebarRight">
+        <div class="panel-header">
+          <span id="inspectorTitle">Tool Settings</span>
+          <span id="selectionBadge" style="font-size:10.5px;color:var(--accent);"></span>
+        </div>
+        <div class="inspector-body">
+          <!-- Selected Element Actions -->
+          <div class="prop-section" id="selectionActionsSection" style="display:none;">
+            <div class="prop-title">Selected Item</div>
+            <div class="btn-grid-2">
+              <button class="btn" id="btnBringFront">Bring Front</button>
+              <button class="btn" id="btnSendBack">Send Back</button>
+              <button class="btn" id="btnDuplicateEl">Duplicate</button>
+              <button class="btn btn-danger" id="btnDeleteEl">Delete</button>
+            </div>
+          </div>
+
+          <!-- Colors -->
+          <div class="prop-section">
+            <div class="prop-title">Color &amp; Fill</div>
+            <div class="prop-row">
+              <span class="prop-label">Stroke / Text</span>
+              <input type="color" id="inputColor" value="#1e293b" />
+            </div>
+            <div class="color-row" id="colorSwatches">
+              <button class="swatch" data-color="#111827" style="background:#111827" title="Ink Black"></button>
+              <button class="swatch" data-color="#2563eb" style="background:#2563eb" title="Blue"></button>
+              <button class="swatch" data-color="#dc2626" style="background:#dc2626" title="Red"></button>
+              <button class="swatch" data-color="#059669" style="background:#059669" title="Green"></button>
+              <button class="swatch" data-color="#d97706" style="background:#d97706" title="Amber"></button>
+              <button class="swatch" data-color="#7c3aed" style="background:#7c3aed" title="Purple"></button>
+              <button class="swatch" data-color="#facc15" style="background:#facc15" title="Highlight Yellow"></button>
+              <button class="swatch" data-color="#ffffff" style="background:#ffffff" title="White"></button>
+            </div>
+            <div class="prop-row" style="margin-top:4px;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="chkFillEnabled" />
+                <span class="prop-label">Fill / Background</span>
+              </label>
+              <input type="color" id="inputFillColor" value="#ffffff" />
+            </div>
+          </div>
+
+          <!-- Typography -->
+          <div class="prop-section" id="textPropsSection">
+            <div class="prop-title">Typography</div>
+            <div class="prop-row">
+              <input type="text" class="select" id="inputFontFilter" placeholder="Filter fonts (e.g. Calibri, Garamond)..." aria-label="Filter fonts" />
+            </div>
+            <div class="prop-row">
+              <select class="select" id="selectFontFamily">
+                <option value="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">Sans-Serif (Clean)</option>
+                <option value="Georgia, Times New Roman, serif">Serif (Classic)</option>
+                <option value="ui-monospace, Menlo, Consolas, monospace">Monospace (Code)</option>
+              </select>
+            </div>
+            <div class="prop-row">
+              <span class="prop-label">Size (<span id="fontSizeVal">16</span>pt)</span>
+              <input type="range" id="rangeFontSize" min="8" max="64" value="16" style="width:125px;" />
+            </div>
+            <div class="btn-grid-3">
+              <button class="btn" id="btnBold" title="Bold"><strong>B</strong></button>
+              <button class="btn" id="btnItalic" title="Italic"><em>I</em></button>
+              <button class="btn" id="btnAlignCycle" title="Text Alignment">Left</button>
+            </div>
+          </div>
+
+          <!-- Stroke & Opacity -->
+          <div class="prop-section" id="strokePropsSection">
+            <div class="prop-title">Stroke &amp; Opacity</div>
+            <div class="prop-row">
+              <span class="prop-label">Width (<span id="strokeWidthVal">3</span>px)</span>
+              <input type="range" id="rangeStrokeWidth" min="1" max="28" value="3" style="width:125px;" />
+            </div>
+            <div class="prop-row">
+              <span class="prop-label">Opacity (<span id="opacityVal">100</span>%)</span>
+              <input type="range" id="rangeOpacity" min="15" max="100" value="100" style="width:125px;" />
+            </div>
+          </div>
+
+          <!-- Quick Stamps -->
+          <div class="prop-section">
+            <div class="prop-title">Quick Stamps</div>
+            <div class="stamp-grid">
+              <button class="stamp-chip" data-stamp="APPROVED" data-color="#059669" style="color:#059669">APPROVED</button>
+              <button class="stamp-chip" data-stamp="CONFIDENTIAL" data-color="#dc2626" style="color:#dc2626">CONFIDENTIAL</button>
+              <button class="stamp-chip" data-stamp="DRAFT" data-color="#d97706" style="color:#d97706">DRAFT</button>
+              <button class="stamp-chip" data-stamp="PAID" data-color="#2563eb" style="color:#2563eb">PAID</button>
+            </div>
+          </div>
+
+          <!-- Page Settings -->
+          <div class="prop-section">
+            <div class="prop-title">Current Page</div>
+            <div class="prop-row">
+              <span class="prop-label">Dimensions</span>
+              <span id="pageDimsLabel" style="font-family:var(--font-mono);font-size:11.5px;color:var(--text-primary);">612 × 792 pt</span>
+            </div>
+            <div class="prop-row">
+              <span class="prop-label">Template</span>
+              <select class="select" id="selectPageBg" style="width:130px;">
+                <option value="blank">Blank White</option>
+                <option value="lined">Lined Notes</option>
+                <option value="grid">Dot / Grid</option>
+              </select>
+            </div>
+            <div class="btn-grid-2">
+              <button class="btn" id="btnDuplicatePage">Duplicate</button>
+              <button class="btn btn-danger" id="btnDeletePage">Delete Page</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Floating Bottom Bar -->
+    <div class="stage-status-bar">
+      <button class="btn btn-icon btn-ghost" id="btnPrevPage" style="height:26px;width:26px;" title="Previous Page">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+      <span id="pageIndicator" style="font-weight:600;color:var(--text-primary);white-space:nowrap;">Page 1 / 2</span>
+      <button class="btn btn-icon btn-ghost" id="btnNextPage" style="height:26px;width:26px;" title="Next Page">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+      <div class="divider-v" style="height:16px;"></div>
+      <span class="tool-hint-label" id="toolHintLabel">Select &amp; move elements, or press E to edit PDF text</span>
+      <div class="divider-v" style="height:16px;"></div>
+      <button class="btn btn-icon btn-ghost" id="btnZoomOut" style="height:26px;width:26px;" title="Zoom Out">−</button>
+      <span class="zoom-readout" id="zoomReadout">100%</span>
+      <button class="btn btn-icon btn-ghost" id="btnZoomIn" style="height:26px;width:26px;" title="Zoom In">+</button>
+      <button class="btn btn-ghost" id="btnZoomFit" style="height:26px;padding:0 7px;font-size:11.5px;" title="Fit Page to View">Fit</button>
+    </div>
+  </div>
+
+  <!-- Drag & Drop Overlay -->
+  <div class="drop-overlay" id="dropOverlay">
+    <div class="drop-card">
+      <h3>Drop PDF or Image Here</h3>
+      <p>Opens locally in your browser — files are never uploaded.</p>
+    </div>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <span id="loadingText">Rendering PDF pages...</span>
+    </div>
+  </div>
+
+  <!-- Signature Modal -->
+  <div class="modal-backdrop" id="sigModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span>Create or Insert Signature</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseSigModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="sig-tabs">
+          <button class="btn btn-active" id="tabSigDraw">Draw</button>
+          <button class="btn" id="tabSigType">Type</button>
+          <button class="btn" id="tabSigCert">Digital Certificate</button>
+        </div>
+
+        <div id="sigDrawPanel">
+          <div class="sig-pad-wrap">
+            <canvas id="sigCanvas"></canvas>
+          </div>
+          <div class="prop-row" style="margin-top:8px;">
+            <span class="prop-label">Ink Color</span>
+            <div class="color-row">
+              <button class="swatch active" data-sigcolor="#111827" style="background:#111827"></button>
+              <button class="swatch" data-sigcolor="#1d4ed8" style="background:#1d4ed8"></button>
+              <button class="swatch" data-sigcolor="#b91c1c" style="background:#b91c1c"></button>
+              <button class="btn" id="btnClearSig" style="height:26px;font-size:11.5px;">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="sigTypePanel" style="display:none;">
+          <input type="text" class="input" id="inputTypedSig" placeholder="Type your full name..." value="Alex Morgan" />
+          <div id="typedSigPreview" style="margin-top:10px;background:#fff;color:#111827;border-radius:8px;padding:20px;text-align:center;font-family:Georgia, 'Brush Script MT', cursive;font-style:italic;font-size:34px;border:1px solid var(--border);">Alex Morgan</div>
+        </div>
+
+        <div id="sigCertPanel" style="display:none;">
+          <div class="prop-row">
+            <span class="prop-label">Signer Name</span>
+            <input type="text" class="input" id="inputCertName" style="width:240px;" value="Alex Morgan" placeholder="Full Name" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Title / Org</span>
+            <input type="text" class="input" id="inputCertOrg" style="width:240px;" value="Authorized Signatory" placeholder="Title or Organization" />
+          </div>
+          <div class="prop-row">
+            <span class="prop-label">Reason</span>
+            <input type="text" class="input" id="inputCertReason" style="width:240px;" value="I approve this document" placeholder="Approval reason" />
+          </div>
+          <div id="certSigPreview" style="margin-top:10px;background:#f8fafc;color:#0f172a;border-radius:8px;padding:12px 14px;border:1.5px solid #2563eb;font-size:11.5px;line-height:1.45;"></div>
+        </div>
+
+        <div id="savedSigsWrap" style="display:none;">
+          <div class="prop-title" style="margin-bottom:6px;">Saved Signatures (Click to Insert)</div>
+          <div class="saved-sig-list" id="savedSigList"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelSig">Cancel</button>
+        <button class="btn btn-primary" id="btnInsertSig">Insert Signature</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Page Modal -->
+  <div class="modal-backdrop" id="newPageModal">
+    <div class="modal" style="max-width:380px;">
+      <div class="modal-header">
+        <span>Add New Page</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseNewPage">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-row">
+          <span class="prop-label">Page Size</span>
+          <select class="select" id="newPageSize" style="width:190px;">
+            <option value="612x792">US Letter (8.5 × 11 in)</option>
+            <option value="595x842">A4 (210 × 297 mm)</option>
+            <option value="612x1008">US Legal (8.5 × 14 in)</option>
+            <option value="792x612">Landscape Letter (11 × 8.5 in)</option>
+          </select>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Template</span>
+          <select class="select" id="newPageTemplate" style="width:190px;">
+            <option value="blank">Blank White</option>
+            <option value="lined">Lined Notes</option>
+            <option value="grid">Grid Paper</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelNewPage">Cancel</button>
+        <button class="btn btn-primary" id="btnConfirmNewPage">Add Page</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Extract / Split Pages Modal -->
+  <div class="modal-backdrop" id="extractModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <span>Split / Extract Pages</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseExtract">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-label" style="margin-bottom:6px;">Enter page numbers or ranges (e.g. <code>1-3, 5</code> or <code>all</code>). Total pages: <strong id="extractTotalPages">1</strong></div>
+        <input type="text" class="input" id="inputExtractRange" placeholder="e.g. 1-2, 4" value="1" />
+        <div class="prop-row" style="margin-top:10px;">
+          <span class="prop-label">Output Filename</span>
+          <input type="text" class="input" id="inputExtractFilename" style="width:220px;" placeholder="document_extracted.pdf" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelExtract">Cancel</button>
+        <button class="btn btn-primary" id="btnConfirmExtract">Export Extracted PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Watermark & Page Numbers Modal -->
+  <div class="modal-backdrop" id="watermarkModal">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <span>Watermarks, Headers &amp; Page Numbers</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseWatermark">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-title">Diagonal Watermark</div>
+        <div class="prop-row">
+          <span class="prop-label">Watermark Text</span>
+          <input type="text" class="input" id="inputWmText" style="width:240px;" placeholder="CONFIDENTIAL (leave blank to skip)" value="CONFIDENTIAL" />
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Color &amp; Opacity</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <input type="color" id="inputWmColor" value="#dc2626" />
+            <input type="range" id="rangeWmOpacity" min="5" max="60" value="18" style="width:110px;" />
+            <span id="wmOpacityVal" style="min-width:32px;font-size:11.5px;">18%</span>
+          </div>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Font Size (<span id="wmSizeVal">56</span>pt)</span>
+          <input type="range" id="rangeWmSize" min="24" max="110" value="56" style="width:180px;" />
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;" />
+
+        <div class="prop-title">Header / Footer / Page Numbers</div>
+        <div class="prop-row">
+          <span class="prop-label">Template</span>
+          <input type="text" class="input" id="inputHfTemplate" style="width:240px;" placeholder="Page {n} of {total} (blank to skip)" value="Page {n} of {total}" />
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Position</span>
+          <select class="select" id="selectHfPosition" style="width:180px;">
+            <option value="bottom-center">Bottom Center</option>
+            <option value="bottom-right">Bottom Right</option>
+            <option value="bottom-left">Bottom Left</option>
+            <option value="top-center">Top Center</option>
+            <option value="top-right">Top Right</option>
+            <option value="top-left">Top Left</option>
+          </select>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Apply to Pages</span>
+          <input type="text" class="input" id="inputWmRange" style="width:180px;" value="all" placeholder="all or 1-3, 5" />
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-danger" id="btnClearWmHf">Clear Existing</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="btnCancelWatermark">Cancel</button>
+          <button class="btn btn-primary" id="btnApplyWatermark">Apply to Document</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive PDF Forms Modal -->
+  <div class="modal-backdrop" id="formsModal">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-header">
+        <span>PDF Form Fields (AcroForms)</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseForms">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="formsModalStatus" class="prop-label" style="margin-bottom:10px;"></div>
+        <div id="formsFieldList" class="form-field-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelForms">Close</button>
+        <button class="btn btn-primary" id="btnApplyForms">Save Form Values</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Document Properties & Metadata Modal -->
+  <div class="modal-backdrop" id="metadataModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <span>Document Properties &amp; Metadata</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseMetadata">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-row">
+          <span class="prop-label">Title</span>
+          <input type="text" class="input" id="inputMetaTitle" style="width:260px;" placeholder="Document Title" />
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Author</span>
+          <input type="text" class="input" id="inputMetaAuthor" style="width:260px;" placeholder="Author name" />
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Subject</span>
+          <input type="text" class="input" id="inputMetaSubject" style="width:260px;" placeholder="Subject or summary" />
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Keywords</span>
+          <input type="text" class="input" id="inputMetaKeywords" style="width:260px;" placeholder="comma, separated, tags" />
+        </div>
+        <div class="prop-label" id="metaStatsLabel" style="margin-top:10px;opacity:0.85;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelMetadata">Cancel</button>
+        <button class="btn btn-primary" id="btnSaveMetadata">Save Properties</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Crop Pages Modal -->
+  <div class="modal-backdrop" id="cropModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <span>Crop Page Margins</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseCrop">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-label" style="margin-bottom:8px;">Trim margins in points (72 pt = 1 inch). Shaded borders show the trimmed area on screen and are applied on Export PDF.</div>
+        <div class="btn-grid-2" style="gap:10px;">
+          <div>
+            <label class="prop-label" for="inputCropTop">Top (pt)</label>
+            <input type="number" class="input" id="inputCropTop" min="0" max="400" value="0" />
+          </div>
+          <div>
+            <label class="prop-label" for="inputCropBottom">Bottom (pt)</label>
+            <input type="number" class="input" id="inputCropBottom" min="0" max="400" value="0" />
+          </div>
+          <div>
+            <label class="prop-label" for="inputCropLeft">Left (pt)</label>
+            <input type="number" class="input" id="inputCropLeft" min="0" max="400" value="0" />
+          </div>
+          <div>
+            <label class="prop-label" for="inputCropRight">Right (pt)</label>
+            <input type="number" class="input" id="inputCropRight" min="0" max="400" value="0" />
+          </div>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;cursor:pointer;">
+          <input type="checkbox" id="chkCropAllPages" />
+          <span>Apply crop to all pages in this document</span>
+        </label>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-danger" id="btnResetCrop">Reset Crop</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="btnCancelCrop">Cancel</button>
+          <button class="btn btn-primary" id="btnApplyCrop">Apply Crop</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Compress PDF Modal -->
+  <div class="modal-backdrop" id="compressModal">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <span>Compress / Optimize PDF</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseCompress">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-label" style="margin-bottom:8px;">Choose a compression level to shrink file size for email or upload:</div>
+        <select class="select" id="selectCompressPreset">
+          <option value="light">High Quality — Light Compression (1.75x / 84%)</option>
+          <option value="balanced" selected>Balanced — Recommended (1.35x / 68%)</option>
+          <option value="smallest">Smallest File — Email Ready (1.0x / 48%)</option>
+        </select>
+        <div class="prop-row" style="margin-top:10px;">
+          <span class="prop-label">Output Filename</span>
+          <input type="text" class="input" id="inputCompressFilename" style="width:215px;" placeholder="document_compressed.pdf" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelCompress">Cancel</button>
+        <button class="btn btn-primary" id="btnConfirmCompress">Export Compressed PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Universal File Converter Modal -->
+  <div class="modal-backdrop" id="convertModal">
+    <div class="modal" style="max-width:480px;">
+      <div class="modal-header">
+        <span>Offline File Converter</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseConvert">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-title">Export Current PDF To...</div>
+        <div class="prop-row">
+          <span class="prop-label">Target Format</span>
+          <select class="select" id="selectConvertExportFormat" style="width:230px;">
+            <option value="jpg">JPG Images (.jpg)</option>
+            <option value="png">PNG Images (.png)</option>
+            <option value="webp">WebP Images (.webp)</option>
+            <option value="word">Word Document (.doc)</option>
+            <option value="txt">Plain Text (.txt)</option>
+            <option value="html">HTML Web Page (.html)</option>
+          </select>
+        </div>
+        <div class="prop-row" id="convertPageScopeRow">
+          <span class="prop-label">Pages</span>
+          <select class="select" id="selectConvertScope" style="width:230px;">
+            <option value="all">All Pages (batch export to folder)</option>
+            <option value="current">Current Page Only</option>
+          </select>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px;">
+          <button class="btn btn-primary" id="btnRunConvertExport">Convert &amp; Save</button>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+        <div class="prop-title">Convert Files Into PDF...</div>
+        <div class="prop-label" style="margin-bottom:8px;">Select one or more files to convert offline into a new PDF tab:</div>
+        <div class="btn-grid-2" style="gap:8px;">
+          <button class="btn" id="btnConvertImagesToPdf">JPG / PNG / WebP → PDF</button>
+          <button class="btn" id="btnConvertWordToPdf">Word (.docx/.doc) → PDF</button>
+        </div>
+        <div style="margin-top:8px;">
+          <button class="btn" id="btnConvertTextToPdf" style="width:100%;">Text / Markdown (.txt / .md) → PDF</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelConvert">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Password Protection / Encryption Modal -->
+  <div class="modal-backdrop" id="securityModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <span>Password Protect PDF (RC4-128 Encryption)</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseSecurity">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-label" style="margin-bottom:8px;">Require a password to open the exported PDF. Standard PDF 1.4 128-bit encryption works in Acrobat, Chrome, Edge, and Preview.</div>
+        <div class="prop-row">
+          <span class="prop-label">Open Password</span>
+          <input type="password" class="input" id="inputUserPassword" style="width:230px;" placeholder="Enter password..." />
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Owner Password</span>
+          <input type="password" class="input" id="inputOwnerPassword" style="width:230px;" placeholder="Optional permissions password" />
+        </div>
+        <div style="display:flex;gap:14px;margin-top:8px;">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
+            <input type="checkbox" id="chkAllowPrint" checked /> Allow Printing
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
+            <input type="checkbox" id="chkAllowCopy" checked /> Allow Copying Text
+          </label>
+        </div>
+        <div class="prop-label" id="securityStatusLabel" style="margin-top:10px;color:var(--accent);"></div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-danger" id="btnClearSecurity">Remove Password</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="btnCancelSecurity">Cancel</button>
+          <button class="btn btn-primary" id="btnSaveSecurity">Enable Encryption</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal Bates Numbering Modal -->
+  <div class="modal-backdrop" id="batesModal">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <span>Legal Bates Numbering</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseBates">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-row">
+          <span class="prop-label">Prefix</span>
+          <input type="text" class="input" id="inputBatesPrefix" style="width:220px;" value="CASE-" placeholder="e.g. CASE- or EXH-" />
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Start Number &amp; Digits</span>
+          <div style="display:flex;gap:8px;width:220px;">
+            <input type="number" class="input" id="inputBatesStart" min="0" value="1" style="width:110px;" />
+            <input type="number" class="input" id="inputBatesDigits" min="1" max="12" value="6" style="width:100px;" />
+          </div>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Suffix</span>
+          <input type="text" class="input" id="inputBatesSuffix" style="width:220px;" value="" placeholder="Optional suffix" />
+        </div>
+        <div class="prop-row">
+          <span class="prop-label">Position &amp; Color</span>
+          <div style="display:flex;align-items:center;gap:8px;width:220px;">
+            <select class="select" id="selectBatesPosition" style="flex:1;">
+              <option value="bottom-right">Bottom Right</option>
+              <option value="bottom-left">Bottom Left</option>
+              <option value="bottom-center">Bottom Center</option>
+              <option value="top-right">Top Right</option>
+              <option value="top-left">Top Left</option>
+            </select>
+            <input type="color" id="inputBatesColor" value="#111827" />
+          </div>
+        </div>
+        <div class="prop-label" style="margin-top:8px;">Preview: <strong id="batesPreviewLabel" style="font-family:var(--font-mono);color:var(--accent);">CASE-000001</strong></div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-danger" id="btnClearBates">Clear Bates</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="btnCancelBates">Cancel</button>
+          <button class="btn btn-primary" id="btnApplyBates">Apply Bates</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch Processing Modal -->
+  <div class="modal-backdrop" id="batchModal">
+    <div class="modal" style="max-width:460px;">
+      <div class="modal-header">
+        <span>Batch Process Multiple PDFs</span>
+        <button class="btn btn-icon btn-ghost" id="btnCloseBatch">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="prop-label" style="margin-bottom:8px;">Select multiple PDF files and apply an operation across all of them in one click (100% offline):</div>
+        <div class="prop-row">
+          <span class="prop-label">Batch Action</span>
+          <select class="select" id="selectBatchAction" style="width:250px;">
+            <option value="bates">Continuous Bates Numbering across all PDFs</option>
+            <option value="watermark">Stamp Watermark on all PDFs</option>
+            <option value="encrypt">Password Protect all PDFs (RC4-128)</option>
+          </select>
+        </div>
+        <div class="prop-row">
+          <span class="prop-label" id="batchParamLabel">Bates Prefix</span>
+          <input type="text" class="input" id="inputBatchParam" style="width:250px;" value="BATCH-" placeholder="Prefix / Watermark / Password" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btnCancelBatch">Cancel</button>
+        <button class="btn btn-primary" id="btnRunBatch">Select PDFs &amp; Process...</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- Print Container -->
+  <div id="printContainer"></div>
+
+  <script src="./src/font-utils.js"></script>
+  <script src="./src/pdf-security.js"></script>
+  <script src="./src/pro-tools.js"></script>
+  <script src="./src/pdf-exporter.js"></script>
+  <script src="./src/app.js"></script>
+</body>
+</html>
